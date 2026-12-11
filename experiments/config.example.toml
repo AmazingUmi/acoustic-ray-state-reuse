@@ -1,0 +1,671 @@
+# Experiment configuration for the paper benchmarks and verification suite.
+# Scientific parameters live here; copy this file to config.toml and set the
+# two Acoustics Toolbox paths under [bellhop] before running experiments.
+schema_version = 1
+root = "../runs/results"
+profile = "full"
+
+[run]
+upstream = "../solver"
+build_workspace = "../runs/build/solver"
+cxx = "g++"
+jobs = 4
+seed = 20261113
+timeout_s = 10800
+poll_interval_s = 0.2
+max_process_rss_bytes = 21474836480
+
+[bellhop]
+upstream = "/path/to/at_2026_10_27/at"         # unpacked Acoustics Toolbox at_2026_10_27.zip
+build_workspace = "../runs/build/bellhop"
+tests_dir = "/path/to/at_2026_10_27/at/tests"  # Acoustics Toolbox tests/ directory
+fc = "gfortran"
+fflags = ["-O2", "-ffp-contract=off", "-std=gnu"]
+rebuild = false
+
+[baseline]
+# Official BELLHOP references (s0, Q1, Q2, Q3, Q5) run once into <root>/latest/<profile>/baseline/ and are reused by
+# every SWIFT run while their inputs and the BELLHOP build stay the same. Single-thread runs, this many at a time.
+reference_workers = 8
+
+[study]
+frequency_min_hz = 100
+frequency_max_hz = 1000
+ray_count_cap = 8001            # odd; the same N is used for every frequency and every method of a scene
+
+# ---------------------------------------------------------------- scenes ----
+# Consistency pool: Acoustics Toolbox tests/ files, rewritten only in frequency, beam count, run string and
+# (optionally) thinned receivers. s0-screening decides which cells are admitted; rejected ones keep a reason.
+
+[scenes.consistency.munk]
+source = "Munk/MunkB_Coh.env"
+max_range_km = 20
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.dickins]
+source = "Dickins/DickinsB.env"
+max_range_km = 20
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.dickins-flat]
+source = "Dickins/DickinsFlatB.env"
+max_range_km = 20
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.wedge]
+source = "wedge/wedgeB.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.pekeris]
+source = "PekerisRD/PekerisRDB.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.calib]
+source = "calib/calibB.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.calib-grad]
+source = "calib/calibBgrad.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.sduct]
+source = "sduct/sductB.env"
+max_range_km = 20
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.volatt-thorp]
+source = "VolAtt/free_ThorpB.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.volatt-fg]
+source = "VolAtt/free_FGB.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.sedatten]
+source = "SedAtten/calibB.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.block]
+source = "block/blockB_gb.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.step]
+source = "step/step.env"
+max_range_km = 20
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.gulf]
+source = "Gulf/GulfB_rd_gb.env"
+max_range_km = 20
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.arctic]
+source = "arctic/arcticB_gb.env"
+max_range_km = 20
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.lower-half]
+source = "halfspace/lower_halfB.env"
+max_ranges = 200
+max_depths = 100
+[scenes.consistency.ellipse]
+source = "Ellipse/EllipseTLGB.env"
+max_range_km = 10
+max_ranges = 200
+max_depths = 100
+
+# Performance scenes (generated). Receiver sets and ray range were chosen from screening trials
+# so that an official single-frequency run takes about 1-3 s at 1000 Hz (the screening only records the time;
+# nothing adjusts the scene automatically). The Batch sessions (Q4, Q5) may use a larger range box than the Grid scene
+# (session_*): their target tracks run further out.
+
+[scenes.perf.deep-munk]
+title = "deep-munk"
+profile = "munk"
+water_depth_m = 5000.0
+bottom = [1600.0, 1.8, 0.8]          # cp, rho, dB/wavelength
+sources_m = [1000.0]
+elements_m = [500.0, 1500.0]
+ranges_km = [30.0]                   # defaults only; per-mode receivers below
+depths_m = [1000.0]
+angle_min_deg = -25.0
+angle_max_deg = 25.0
+step_m = 20.0
+box_depth_m = 5500.0
+box_range_km = 32.0
+ray_range_km = 30.0                  # sets the ray count of the Grid scene (Q2)
+session_box_range_km = 42.0          # Batch sessions (Q4, Q5) only: the sail track runs out to 35.3 km
+session_ray_range_km = 40.0          # ray count of the sessions: the track window ends at 40 km
+c0 = 1500.0
+[scenes.perf.deep-munk.receivers.C]
+range_km = [1.0, 30.0]
+ranges = 117
+depth_m = [0.0, 5000.0]
+depths = 51
+[scenes.perf.deep-munk.receivers.A]
+range_km = [10.0, 30.0]
+ranges = 5
+depth_m = [500.0, 4500.0]
+depths = 5
+# Tracks: continuous moving-target trajectories (`sail`, `dive`, `patrol`) target Prefix; non-continuous general
+# multi-batch queries (`scattered-1d`, `scattered-2d`) test Sparse universality. `sail` and `dive` keep fixed
+# spacing (`step_m`) so Q4 (512 pts) is the exact first half of Q5 (1024 pts), preserving existing official baselines.
+[scenes.perf.deep-munk.tracks.sail]
+class = "continuous"
+start_range_m = 20000
+end_range_m = 40000
+step_m = 15                          # 1024 points: 20.0 -> 35.3 km
+depth_m = 20.0
+[scenes.perf.deep-munk.tracks.dive]
+class = "continuous"
+range_m = 25000                      # 12.5-17.5 km is the first shadow zone of this channel (no arrivals above ~680 m at 15 km)
+start_depth_m = 200.0
+end_depth_m = 2000.0
+step_m = 1.5                         # 1024 points: 200 -> 1734.5 m (a multiple of 2**-6: exact in binary32)
+[scenes.perf.deep-munk.tracks.patrol]
+class = "continuous"
+r_a_m = 22000.0                      # 3-leg continuous trajectory: loiter A -> transit -> loiter B (lo + hi checkpoints)
+r_b_m = 30000.0
+amplitude_m = 800.0
+cycles = 2
+depth_m = 20.0
+[scenes.perf.deep-munk.tracks.scattered-1d]
+class = "scattered"
+start_range_m = 20000                # per-batch unique integer ranges (1 x P official lattice; controlled A/B vs sail/patrol)
+end_range_m = 40000
+depth_m = 20.0
+seed = 20260929
+[scenes.perf.deep-munk.tracks.scattered-2d]
+class = "scattered"
+official_comparable = false          # general 2D random targets: no 1:1 official 1D lattice; verified bitwise against sparse
+start_range_m = 20000                # aligned with sail/patrol/scattered-1d ([20, 40] km, outside 12.5-17.5 km shadow zone)
+end_range_m = 40000
+start_depth_m = 100.0
+end_depth_m = 4500.0
+seed = 20260929
+
+[scenes.perf.deep-munk-lossy]
+title = "deep-munk-lossy"
+profile = "munk"
+ssp_opt = "CVWT"                     # Thorp volume attenuation (waterColumnLossless = false)
+screen_grid = false
+screen_beams = ["hat"]
+water_depth_m = 5000.0
+bottom = [1600.0, 1.8, 0.8]
+sources_m = [1000.0]
+elements_m = [500.0, 1500.0]
+ranges_km = [30.0]
+depths_m = [1000.0]
+angle_min_deg = -25.0
+angle_max_deg = 25.0
+step_m = 20.0
+box_depth_m = 5500.0
+box_range_km = 32.0
+ray_range_km = 30.0
+session_box_range_km = 42.0
+session_ray_range_km = 40.0
+c0 = 1500.0
+[scenes.perf.deep-munk-lossy.tracks.sail]
+class = "continuous"
+start_range_m = 20000
+end_range_m = 40000
+step_m = 15
+depth_m = 20.0
+[scenes.perf.deep-munk-lossy.tracks.scattered-1d]
+class = "scattered"
+start_range_m = 20000
+end_range_m = 40000
+depth_m = 20.0
+seed = 20260929
+
+[scenes.perf.shallow-waveguide]
+title = "shallow-waveguide"
+water_depth_m = 100.0
+ssp = [[0.0, 1500.0], [50.0, 1490.0], [100.0, 1480.0]]
+bottom = [1600.0, 1.8, 0.8]
+sources_m = [50.0]
+elements_m = [30.0, 70.0]
+ranges_km = [20.0]
+depths_m = [50.0]
+angle_min_deg = -70.0
+angle_max_deg = 70.0
+step_m = 10.0
+box_depth_m = 110.0
+box_range_km = 22.0
+ray_range_km = 20.0                  # N = 4001; official 0.34-0.6 s per frequency at 1000 Hz (2 km gave 0.03 s)
+c0 = 1500.0
+[scenes.perf.shallow-waveguide.receivers.C]
+range_km = [1.0, 20.0]
+ranges = 191
+depth_m = [1.0, 99.0]
+depths = 50
+[scenes.perf.shallow-waveguide.receivers.A]
+range_km = [5.0, 20.0]
+ranges = 8
+depth_m = [10.0, 90.0]
+depths = 5
+[scenes.perf.shallow-waveguide.tracks.sail]
+class = "continuous"
+start_range_m = 5000
+end_range_m = 20000
+step_m = 10                          # 1024 points: 5.0 -> 15.2 km
+depth_m = 20.0
+[scenes.perf.shallow-waveguide.tracks.dive]
+class = "continuous"
+range_m = 15000
+start_depth_m = 5.0
+end_depth_m = 95.0
+step_m = 0.0625                      # 1024 points: 5 -> 69 m (a multiple of 2**-6: exact in binary32)
+[scenes.perf.shallow-waveguide.tracks.patrol]
+class = "continuous"
+r_a_m = 8000.0
+r_b_m = 12000.0
+amplitude_m = 350.0
+cycles = 2
+depth_m = 20.0
+[scenes.perf.shallow-waveguide.tracks.scattered-1d]
+class = "scattered"
+start_range_m = 5000
+end_range_m = 20000
+depth_m = 20.0
+seed = 20260929
+[scenes.perf.shallow-waveguide.tracks.scattered-2d]
+class = "scattered"
+official_comparable = false
+start_range_m = 5000                 # aligned with sail/patrol/scattered-1d ([5, 20] km)
+end_range_m = 20000
+start_depth_m = 5.0
+end_depth_m = 95.0
+seed = 20260929
+
+[scenes.perf.shallow-waveguide-lossy]
+title = "shallow-waveguide-lossy"
+ssp_opt = "CVWT"                     # Thorp volume attenuation (waterColumnLossless = false)
+screen_grid = false
+screen_beams = ["hat"]
+water_depth_m = 100.0
+ssp = [[0.0, 1500.0], [50.0, 1490.0], [100.0, 1480.0]]
+bottom = [1600.0, 1.8, 0.8]
+sources_m = [50.0]
+elements_m = [30.0, 70.0]
+ranges_km = [20.0]
+depths_m = [50.0]
+angle_min_deg = -70.0
+angle_max_deg = 70.0
+step_m = 10.0
+box_depth_m = 110.0
+box_range_km = 22.0
+ray_range_km = 20.0
+c0 = 1500.0
+[scenes.perf.shallow-waveguide-lossy.tracks.sail]
+class = "continuous"
+start_range_m = 5000
+end_range_m = 20000
+step_m = 10
+depth_m = 20.0
+[scenes.perf.shallow-waveguide-lossy.tracks.scattered-1d]
+class = "scattered"
+start_range_m = 5000
+end_range_m = 20000
+depth_m = 20.0
+seed = 20260929
+
+# ----------------------------------------------------------------- tasks ----
+
+[tasks.s0-screening]
+modes = ["C", "A"]
+beams = ["hat", "gaussian"]
+
+[tasks.q1-grid-consistency]
+frequency_count = 8
+modes = ["C", "A"]
+beams = ["hat", "gaussian"]
+parallel_workers = 8
+perf_scenes = ["deep-munk", "shallow-waveguide"]
+warmups = 0
+repeats = 1
+[tasks.q1-grid-consistency.verification]
+frequency_count = 3
+scenes_limit = 3
+parallel_workers = 2
+perf_scenes = ["shallow-waveguide"]
+
+[tasks.q2-grid-performance]
+serial_frequency_count = 16
+parallel_frequency_count = 128
+scenes = ["deep-munk", "shallow-waveguide"]
+modes = ["C", "A"]
+beams = ["hat", "gaussian"]
+workers = [1, 2, 4, 6, 8, 10, 12, 16]
+trace_control_workers = 8            # extra reuse runs with --trace-workers 1
+anchor_workers = [1, 8]              # Q2 parallel C-hat, before and after each timed-official run (Q2, Q5, Q5c)
+anchor_warmups = 1
+anchor_repeats = 3
+warmups = 1
+serial_repeats = 5
+parallel_repeats = 5
+[tasks.q2-grid-performance.verification]
+serial_frequency_count = 4
+parallel_frequency_count = 8
+workers = [1, 2, 4]
+trace_control_workers = 2
+anchor_workers = [1, 4]
+serial_repeats = 2
+parallel_repeats = 2
+
+[tasks.q3-batch-consistency]
+frequency_count = 16
+modes = ["C", "A"]
+beams = ["hat", "gaussian"]
+max_ranges = 20
+max_depths = 10
+warmups = 0
+repeats = 1
+[tasks.q3-batch-consistency.verification]
+frequency_count = 3
+scenes_limit = 3
+
+[tasks.q4-batch-parameters]
+frequency_count = 128
+scenes = ["deep-munk", "shallow-waveguide"]
+tracks = ["sail", "dive", "patrol", "scattered-1d", "scattered-2d"]
+modes = ["C", "A"]
+beams = ["hat", "gaussian"]
+batches = 8
+batch_points = 64
+workers = 8
+check_workers = [1]
+check_tracks = ["sail", "scattered-1d"]
+check_beams = ["hat"]
+default_prefix_mib = 8
+prefix_budgets_mib = [0, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]   # spans all 4 LosslessRepresentationPlan tiers; distinct from the 20 GiB RSS limit
+check_prefix_budgets_mib = [0, 256, 2048]
+sparse_strides = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
+check_sparse_strides = [16, 64, 256]
+warmups = 1
+repeats = 3
+[tasks.q4-batch-parameters.verification]
+frequency_count = 8
+batches = 3
+batch_points = 8
+workers = 4
+check_workers = []
+check_tracks = []
+check_beams = []
+prefix_budgets_mib = [0, 8, 64]
+sparse_strides = [8, 64]
+repeats = 2
+
+[tasks.q5-batch-performance]
+frequency_count = 128
+scenes = ["deep-munk", "shallow-waveguide"]
+tracks = ["sail", "dive", "patrol", "scattered-1d", "scattered-2d"]
+modes = ["C", "A"]
+beams = ["hat", "gaussian"]
+batches = 16
+batch_points = 64
+official_batches = 2                 # official reference and numerical check cover batches 0 and 1 on official-comparable tracks
+official_timed_indices = [0, 7, 15]  # actual trajectory indices; interpolate only between measured batches
+workers = [8, 16]
+# Q5 takes the continuous Prefix budget, scattered Prefix budget and universal Sparse stride from the current same-profile Q4 measurements,
+# and always runs prefix-0 (0 MiB, Layer 1) alongside them for within-session Layer-1 -> Layer-2 attribution.
+warmups = 1
+repeats = 5
+[tasks.q5-batch-performance.full]
+official_timed_indices_by_track = { patrol = [0, 4, 7, 11, 15] }   # 5-point leg-aware sampling (loiter A / transit / loiter B; all 64/64 unique ranges)
+[tasks.q5-batch-performance.verification]
+frequency_count = 8
+batches = 4
+batch_points = 8
+official_batches = 2
+official_timed_indices = [0, 1, 3]
+workers = [2, 4]
+repeats = 2
+
+[tasks.q5b-speed-sensitivity]
+scene = "shallow-waveguide"
+modes = ["C", "A"]
+beams = ["hat"]
+frequency_count = 128
+batches = 16
+batch_points = 64
+dt_s = 1.0
+speeds_m_s = [2, 5, 10, 20, 40]
+include_scattered_1d = true          # inline v -> inf non-continuous endpoint in the same session and blocks
+start_range_m = 5000
+end_range_m = 20000
+depth_m = 20.0
+workers = 8
+tight_prefix_mib = 256               # tight window budget (>= 116.1 MiB checkpoints fit, < ~1.42 GiB event-prefix cache)
+warmups = 1
+repeats = 5
+[tasks.q5b-speed-sensitivity.verification]
+frequency_count = 8
+batches = 4
+batch_points = 8
+speeds_m_s = [5, 40]
+workers = 4
+tight_prefix_mib = 256
+repeats = 2
+
+[tasks.q5c-lossy-comparison]
+scene_pairs = [
+  ["shallow-waveguide", "shallow-waveguide-lossy"],
+  ["deep-munk", "deep-munk-lossy"],
+]
+tracks = ["sail", "scattered-1d"]
+modes = ["C", "A"]
+beams = ["hat"]
+frequency_count = 128
+batches = 16
+batch_points = 64
+official_batches = 2
+official_timed_indices = [0, 7, 15]
+workers = 8
+tight_prefix_mib = 256               # fits dual checkpoints on both shallow (101.6 MiB) and deep (203.1 MiB) CVWT
+ample_prefix_mib = 2048              # guaranteed abundant-budget tier even if Q4 picks 256 MiB
+warmups = 1
+repeats = 5
+[tasks.q5c-lossy-comparison.verification]
+frequency_count = 8
+batches = 4
+batch_points = 8
+official_batches = 2
+official_timed_indices = [0, 1, 3]
+workers = 4
+tight_prefix_mib = 256
+ample_prefix_mib = 2048
+repeats = 2
+
+# ------------------------------------------------------------------- Q6 ----
+# Additional analysis and control experiments (Q6). Q6 does not change Q1-Q5c, their records or
+# exports, and does not enter `make run`: it runs only through `make q6 ID=<id>`. Each subtask writes
+# <root>/latest/<profile>/q6/<id>/{work,records,refs} and exports results/q6/{data,tables,fields}/; every ratio comes
+# from runs of the same Q6 invocation (no mixing with Q5/Q5c records). [q6.scenes.<id>] copies the performance scene
+# named by `base` and overrides the listed keys.
+
+[q6.scenes.deep-munk-rf]
+base = "deep-munk"
+title = "deep-munk-rf"
+ssp_opt = "CVM"                      # attenuation unit dB/m; the water column stays lossless (no SSP attenuation)
+bottom = [1600.0, 1.8, 0.275]        # 0.275 dB/m = 0.8 dB/wavelength at 550 Hz for c_b = 1600 m/s (4.4 at 100 Hz, 0.44 at 1000 Hz)
+screen_grid = false
+screen_beams = ["hat"]
+[q6.scenes.shallow-waveguide-rf]
+base = "shallow-waveguide"
+title = "shallow-waveguide-rf"
+ssp_opt = "CVM"
+bottom = [1600.0, 1.8, 0.275]
+screen_grid = false
+screen_beams = ["hat"]
+
+# Dense coherent TL fields and ray traces with an official comparison. Grid source, Q2 ray count, dense receivers.
+[q6.q6a-field-rays]
+scenes = ["deep-munk", "shallow-waveguide"]
+frequencies_hz = [100, 1000]         # band ends, both on the rounded study grid
+beam = "hat"
+reuse_workers = 8                    # reuse-frequency run; nonreuse at W = 1 is the bitwise peer
+tl_floor_db = 110.0                  # |dTL| statistics only over cells where both TL values are <= this
+ray_frequency_hz = 1000              # ray traces are single-frequency runs (mode R)
+[q6.q6a-field-rays.receivers.deep-munk]
+range_km = [0.05, 30.0]              # 50 m steps
+ranges = 600
+depth_m = [10.0, 4990.0]             # 10 m steps, includes the 1000 m source depth
+depths = 499
+line_depth_m = 1000.0                # TL-range curve of panel (d)
+ray_fan = 61                         # thinned launch fan of the ray figure (same angular limits as the scene)
+[q6.q6a-field-rays.receivers.shallow-waveguide]
+range_km = [0.02, 20.0]              # 20 m steps
+ranges = 1000
+depth_m = [0.5, 99.5]                # 0.5 m steps, includes the 50 m source depth
+depths = 199
+line_depth_m = 50.0
+ray_fan = 41
+[q6.q6a-field-rays.verification]
+frequencies_hz = [100, 1000]
+reuse_workers = 4
+[q6.q6a-field-rays.verification.receivers.deep-munk]
+ranges = 60
+depths = 50
+ray_fan = 11
+[q6.q6a-field-rays.verification.receivers.shallow-waveguide]
+ranges = 100
+depths = 20
+ray_fan = 11
+
+# Cost decomposition of S_cum(16) against per-batch BELLHOP as a chain of same-epoch arms (sail, C, hat, two elements):
+#   official        BELLHOP, one process per frequency with both elements as sources (the Q5 baseline structure)
+#   swift-pool      SWIFT Grid nonreuse, one process per frequency with both elements as sources (same process/source structure)
+#   swift-group     SWIFT Grid reuse-frequency, one process per batch with all frequencies and both elements (native .shd)
+#   prefix-0        SWIFT Batch session at 0 MiB Prefix (geometry kept, no cross-batch frequency state, synchronous HDF5)
+# All per-batch arms time the batches `timed_indices` (interpolated in between, as Q5); prefix-0 times all batches.
+[q6.q6b-cost-decomposition]
+scenes = ["deep-munk", "shallow-waveguide"]
+track = "sail"
+mode = "C"
+beam = "hat"
+frequency_count = 128
+batches = 16
+batch_points = 64
+timed_indices = [0, 7, 15]
+workers = 8
+warmups = 1
+repeats = 5
+[q6.q6b-cost-decomposition.verification]
+frequency_count = 8
+batches = 4
+batch_points = 8
+timed_indices = [0, 1, 3]
+workers = 4
+repeats = 2
+
+# Frequency-dependent bottom reflection (dB/m bottom), Q5c structure with fixed strategy parameters. The lossless
+# partners are rerun so both media come from the same Q6 run. Checks: official parity on batches [0, official_batches)
+# plus full-session bitwise peer check (as Q5c).
+[q6.q6c-frequency-seabed]
+scene_pairs = [
+  ["shallow-waveguide", "shallow-waveguide-rf"],
+  ["deep-munk", "deep-munk-rf"],
+]
+tracks = ["sail", "scattered-1d"]
+modes = ["C", "A"]
+beams = ["hat"]
+frequency_count = 128
+batches = 16
+batch_points = 64
+official_batches = 2
+official_timed_indices = [0, 7, 15]
+workers = 8
+tight_prefix_mib = 256
+ample_prefix_mib = 2048              # equals the Q4-selected continuous budget of the full run (2 GiB)
+sparse_stride = 16                   # equals the Q4-selected stride of the full run
+warmups = 1
+repeats = 5
+[q6.q6c-frequency-seabed.verification]
+frequency_count = 8
+batches = 4
+batch_points = 8
+official_timed_indices = [0, 1, 3]
+workers = 4
+repeats = 2
+
+# Offline bound: all batch positions are known in advance. BELLHOP runs each frequency once over the sorted unique
+# 1 x (batches * batch_points) lattice (both elements as sources); SWIFT Grid reuse-frequency runs the same two-source
+# lattice in one process. Compared with the sequential sessions prefix-0 and prefix of the same run.
+[q6.q6d-oneshot-bound]
+scenes = ["deep-munk", "shallow-waveguide"]
+track = "sail"
+mode = "C"
+beam = "hat"
+frequency_count = 128
+batches = 16
+batch_points = 64
+prefix_mib = 2048                    # Q4-selected continuous budget of the full run
+workers = 8
+warmups = 1
+repeats = 5
+[q6.q6d-oneshot-bound.verification]
+frequency_count = 8
+batches = 4
+batch_points = 8
+workers = 4
+repeats = 2
+
+# Full-session bitwise peer check of the Q5 1D workloads (block 0 only, untimed use, both hat and gaussian).
+# prefix-0 and prefix against sparse at the same worker count.
+[q6.q6e-session-peer]
+scenes = ["deep-munk", "shallow-waveguide"]
+tracks = ["sail", "dive", "patrol", "scattered-1d"]
+modes = ["C", "A"]
+beams = ["hat", "gaussian"]
+frequency_count = 128
+batches = 16
+batch_points = 64
+prefix_mib = 2048
+sparse_stride = 16
+workers = 8
+[q6.q6e-session-peer.verification]
+frequency_count = 8
+batches = 4
+batch_points = 8
+workers = 4
+
+# Adapted fan control (deep water only): per-frequency fans from BELLHOP's default rule
+# N(f) = max(int(pi / atan(D / (10 R))), max(int(0.3 R f / c0), 300)) against the shared f_max fan.
+[q6.q6f-adapted-fan]
+scene = "deep-munk"
+mode = "C"
+beam = "hat"
+frequency_count = 128
+rule_c0 = 1500.0                     # BELLHOP's fixed c0 of the default rule
+workers = 8
+warmups = 1
+repeats = 5
+[q6.q6f-adapted-fan.verification]
+frequency_count = 8
+workers = 4
+repeats = 2
+
+# Arrival-based broadband synthesis control: one arrival run (A at reference_hz) compared against coherent
+# reuse-frequency C at the A receivers of each scene. The complex scale is fitted at reference_hz only.
+[q6.q6g-arrival-synthesis]
+scenes = ["deep-munk", "shallow-waveguide"]
+beam = "hat"
+frequency_count = 128
+reference_hz = 1000
+workers = 8
+warmups = 1
+repeats = 3
+[q6.q6g-arrival-synthesis.verification]
+frequency_count = 8
+workers = 4
+repeats = 2
+
+# Reanalysis of the current exports (results/data, results/tables of this profile); no execution.
+[q6.q6x-reanalysis]
+reference_workers = 8                # worker count of the strategy comparisons
+late_batches_from = 8                # follow-up batches from this 0-based index (groups 9-16 of 16)
+tie_band = 1.0                       # symmetric band [1/b, b]; win if q3 < 1/b, loss if q1 > b, else tie
+[q6.q6x-reanalysis.verification]
+reference_workers = 4
+late_batches_from = 2

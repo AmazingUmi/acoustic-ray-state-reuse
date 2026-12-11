@@ -1,0 +1,21 @@
+# Build artifacts
+solver/build/
+*.o
+*.a
+*.d
+
+# Experiment runtime outputs and local config
+runs/
+experiments/config.toml
+
+# Python / uv caches
+experiments/.venv/
+experiments/.uv-cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS / editor noise
+.DS_Store
+.vscode/
+.idea/
